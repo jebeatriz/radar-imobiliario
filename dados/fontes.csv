@@ -1,8 +1,15 @@
-fonte_id,nome,url_base,tipo_fonte,metodo_coleta,status_integracao,observacoes
-1,OLX,https://www.olx.com.br/,portal,a_definir,pendente,Classificados imobiliarios
-2,Viva Real,https://www.vivareal.com.br/,portal,a_definir,pendente,Portal imobiliario
-3,ZAP Imoveis,https://www.zapimoveis.com.br/,portal,a_definir,pendente,Portal imobiliario
-4,Imovelweb,https://www.imovelweb.com.br/,portal,a_definir,pendente,Portal imobiliario
-5,Chaves na Mao,https://www.chavesnamao.com.br/,portal,a_definir,pendente,Portal imobiliario
-6,Imobiliarias regionais,,imobiliaria,a_definir,pendente,Fontes locais e regionais
-7,Classificados rurais,,portal,a_definir,pendente,Propriedades rurais e grandes areas
+
+fonte_id,nome,categoria,url_base,abrangencia,metodo_coleta,status_integracao,terrenos_disponiveis,termos_verificados,observacoes
+1,OLX,portal_imobiliario,https://www.olx.com.br/,nacional,a_definir,pendente,sim,nao,Classificados e proprietarios particulares
+2,Viva Real,portal_imobiliario,https://www.vivareal.com.br/,nacional,a_definir,pendente,sim,nao,Portal imobiliario
+3,ZAP Imoveis,portal_imobiliario,https://www.zapimoveis.com.br/,nacional,a_definir,pendente,sim,nao,Portal imobiliario
+4,Imovelweb,portal_imobiliario,https://www.imovelweb.com.br/,nacional,a_definir,pendente,sim,nao,Portal imobiliario
+5,Chaves na Mao,portal_imobiliario,https://www.chavesnamao.com.br/,nacional,a_definir,pendente,sim,nao,Portal imobiliario
+6,Mercado Livre,marketplace,https://www.mercadolivre.com.br/,nacional,a_definir,pendente,sim,nao,Classificados
+7,MF Rural,portal_rural,https://www.mfrural.com.br/,nacional,a_definir,pendente,sim,nao,Propriedades e negocios rurais
+8,Facebook Marketplace,marketplace,https://www.facebook.com/marketplace/,nacional,a_definir,pendente,sim,nao,Anuncios de particulares
+9,Imobiliarias independentes,imobiliaria,,nacional,integracao_individual,pendente,sim,nao,Sites e carteiras proprias
+10,Classificados regionais,classificados,,regional,integracao_individual,pendente,sim,nao,Jornais e anuncios locais
+11,Caixa Imoveis,institucional,https://www.caixa.gov.br/,nacional,a_definir,pendente,sim,nao,Imoveis disponibilizados pela instituicao
+12,Santander Imoveis,institucional,https://www.santander.com.br/,nacional,a_definir,pendente,sim,nao,Imoveis retomados
+13,Leiloes de imoveis,leilao,,nacional,integracao_individual,pendente,sim,nao,Leiloes judiciais e extrajudiciais
