@@ -1,11 +1,9 @@
 
 import streamlit as st
-import pandas as pd
-import plotly.express as px
-from pathlib import Path
+from urllib.parse import urlencode
 
 # =====================================================
-# CONFIGURACAO DA APLICACAO
+# CONFIGURACAO
 # =====================================================
 
 st.set_page_config(
@@ -14,353 +12,312 @@ st.set_page_config(
     layout="wide"
 )
 
-ARQUIVO_DADOS = Path(__file__).parent / "dados" / "terrenos.csv"
-
 # =====================================================
-# IDENTIDADE VISUAL
+# IDENTIDADE
 # =====================================================
 
 st.title("🏡 Radar Imobiliario")
 st.caption(
-    "Inteligencia de mercado e prospeccao de terrenos "
-    "a venda em todo o Brasil"
+    "Buscador nacional de terrenos, glebas e propriedades "
+    "para prospeccao imobiliaria."
 )
 
 st.divider()
 
 # =====================================================
-# CARREGAMENTO DOS DADOS
+# FONTES DE PESQUISA
 # =====================================================
 
-@st.cache_data
-def carregar_dados():
-    if not ARQUIVO_DADOS.exists():
-        return pd.DataFrame()
+FONTES = {
+    "OLX": "olx.com.br",
+    "Viva Real": "vivareal.com.br",
+    "ZAP Imoveis": "zapimoveis.com.br",
+    "Imovelweb": "imovelweb.com.br",
+    "Chaves na Mao": "chavesnamao.com.br",
+    "Mercado Livre": "mercadolivre.com.br",
+    "MF Rural": "mfrural.com.br",
+    "Chaozao": "chaozao.com.br"
+}
 
-    df = pd.read_csv(ARQUIVO_DADOS)
+ESTADOS = {
+    "Todos": "",
+    "Acre": "AC",
+    "Alagoas": "AL",
+    "Amapa": "AP",
+    "Amazonas": "AM",
+    "Bahia": "BA",
+    "Ceara": "CE",
+    "Distrito Federal": "DF",
+    "Espirito Santo": "ES",
+    "Goias": "GO",
+    "Maranhao": "MA",
+    "Mato Grosso": "MT",
+    "Mato Grosso do Sul": "MS",
+    "Minas Gerais": "MG",
+    "Para": "PA",
+    "Paraiba": "PB",
+    "Parana": "PR",
+    "Pernambuco": "PE",
+    "Piaui": "PI",
+    "Rio de Janeiro": "RJ",
+    "Rio Grande do Norte": "RN",
+    "Rio Grande do Sul": "RS",
+    "Rondonia": "RO",
+    "Roraima": "RR",
+    "Santa Catarina": "SC",
+    "Sao Paulo": "SP",
+    "Sergipe": "SE",
+    "Tocantins": "TO"
+}
 
-    colunas_numericas = [
-        "area_m2",
-        "area_hectares",
-        "preco_brl",
-        "preco_m2",
-        "latitude",
-        "longitude"
-    ]
+# =====================================================
+# FORMULARIO DE PESQUISA
+# =====================================================
 
-    for coluna in colunas_numericas:
-        if coluna in df.columns:
-            df[coluna] = pd.to_numeric(
-                df[coluna], errors="coerce"
+st.header("Filtros de pesquisa")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    estado_nome = st.selectbox(
+        "Estado",
+        list(ESTADOS.keys())
+    )
+
+    municipio = st.text_input(
+        "Municipio",
+        placeholder="Ex.: Curitiba"
+    )
+
+    categoria = st.selectbox(
+        "Tipo de propriedade",
+        [
+            "Terreno",
+            "Area industrial",
+            "Area comercial",
+            "Gleba",
+            "Area rural",
+            "Fazenda",
+            "Sitio",
+            "Chacara",
+            "Lote",
+            "Area para empreendimento"
+        ]
+    )
+
+with col2:
+    palavras = st.text_input(
+        "Palavras-chave adicionais",
+        placeholder="Ex.: rodovia, industrial, acesso asfaltado"
+    )
+
+    anunciante = st.selectbox(
+        "Tipo de anunciante",
+        [
+            "Todos",
+            "Particular",
+            "Imobiliaria ou corretor"
+        ]
+    )
+
+    finalidade = st.selectbox(
+        "Finalidade",
+        ["Venda"]
+    )
+
+col3, col4 = st.columns(2)
+
+with col3:
+    area_min = st.number_input(
+        "Area minima (m²)",
+        min_value=0,
+        value=0,
+        step=1000
+    )
+
+    preco_min = st.number_input(
+        "Preco minimo (R$)",
+        min_value=0,
+        value=0,
+        step=10000
+    )
+
+with col4:
+    area_max = st.number_input(
+        "Area maxima (m²) — 0 = sem limite",
+        min_value=0,
+        value=0,
+        step=1000
+    )
+
+    preco_max = st.number_input(
+        "Preco maximo (R$) — 0 = sem limite",
+        min_value=0,
+        value=0,
+        step=10000
+    )
+
+# =====================================================
+# CONSTRUCAO DA PESQUISA
+# =====================================================
+
+def montar_consulta():
+    termos = [categoria, "venda"]
+
+    if municipio.strip():
+        termos.append(municipio.strip())
+
+    if estado_nome != "Todos":
+        termos.append(estado_nome)
+        termos.append(ESTADOS[estado_nome])
+
+    if palavras.strip():
+        termos.append(palavras.strip())
+
+    if area_min > 0:
+        termos.append(f"area acima de {area_min} metros quadrados")
+
+    if area_max > 0:
+        termos.append(f"area ate {area_max} metros quadrados")
+
+    if preco_min > 0:
+        termos.append(f"preco acima de {preco_min} reais")
+
+    if preco_max > 0:
+        termos.append(f"preco ate {preco_max} reais")
+
+    if anunciante == "Particular":
+        termos.append("proprietario particular")
+
+    elif anunciante == "Imobiliaria ou corretor":
+        termos.append("imobiliaria corretor")
+
+    return " ".join(termos)
+
+
+# =====================================================
+# EXECUCAO
+# =====================================================
+
+st.divider()
+
+pesquisar = st.button(
+    "🔎 Pesquisar terrenos",
+    type="primary",
+    use_container_width=True
+)
+
+if pesquisar:
+
+    consulta = montar_consulta()
+
+    st.session_state["consulta"] = consulta
+
+if "consulta" in st.session_state:
+
+    consulta = st.session_state["consulta"]
+
+    st.subheader("Resultados da pesquisa")
+
+    st.write(f"**Criterios:** {consulta}")
+
+    st.info(
+        "Selecione uma fonte para abrir os anuncios "
+        "correspondentes. Os resultados permanecem "
+        "nos portais originais."
+    )
+
+    # Pesquisa geral em cada fonte pelo Google
+
+    st.markdown("### Pesquisa por plataforma")
+
+    colunas = st.columns(2)
+
+    for indice, (nome, dominio) in enumerate(FONTES.items()):
+
+        query = f"site:{dominio} {consulta}"
+
+        url = (
+            "https://www.google.com/search?"
+            + urlencode({"q": query})
+        )
+
+        with colunas[indice % 2]:
+            st.link_button(
+                f"Pesquisar no {nome}",
+                url,
+                use_container_width=True
             )
 
-    return df
+    # Pesquisa geral sem restricao de dominio
 
+    st.divider()
 
-try:
-    dados = carregar_dados()
-except Exception as erro:
-    st.error(f"Erro ao carregar a base de dados: {erro}")
-    st.stop()
+    st.markdown("### Busca ampliada")
 
-# =====================================================
-# VALIDACAO DA BASE
-# =====================================================
+    query_ampla = consulta + " terreno a venda Brasil"
 
-if dados.empty:
-    st.info(
-        "A base de dados ainda nao possui terrenos cadastrados. "
-        "Assim que os primeiros anuncios forem importados, "
-        "os indicadores e graficos serao preenchidos."
+    url_ampla = (
+        "https://www.google.com/search?"
+        + urlencode({"q": query_ampla})
     )
 
-    st.metric("Terrenos cadastrados", 0)
-    st.metric("Estados com anuncios", 0)
-    st.metric("Preco medio", "N/D")
-
-    st.subheader("Base de dados")
-    st.caption("Estrutura preparada para receber novos anuncios.")
-
-    st.stop()
-
-# =====================================================
-# PREPARACAO DOS DADOS
-# =====================================================
-
-for coluna in [
-    "municipio",
-    "estado",
-    "fonte",
-    "titulo",
-    "descricao",
-    "status_anuncio"
-]:
-    if coluna not in dados.columns:
-        dados[coluna] = ""
-
-for coluna in ["preco_brl", "area_m2"]:
-    if coluna not in dados.columns:
-        dados[coluna] = pd.NA
-
-dados["preco_m2_calculado"] = (
-    dados["preco_brl"] / dados["area_m2"]
-)
-
-dados["preco_hectare_calculado"] = (
-    dados["preco_brl"] * 10000 / dados["area_m2"]
-)
-
-# =====================================================
-# FILTROS
-# =====================================================
-
-st.sidebar.header("Filtros de pesquisa")
-
-estados = sorted(
-    dados["estado"].dropna().astype(str).unique()
-)
-
-estado_selecionado = st.sidebar.selectbox(
-    "Estado",
-    ["Todos"] + estados
-)
-
-if estado_selecionado == "Todos":
-    dados_filtrados = dados.copy()
-else:
-    dados_filtrados = dados[
-        dados["estado"].astype(str) == estado_selecionado
-    ].copy()
-
-municipios = sorted(
-    dados_filtrados["municipio"].dropna().astype(str).unique()
-)
-
-municipio_selecionado = st.sidebar.selectbox(
-    "Municipio",
-    ["Todos"] + municipios
-)
-
-if municipio_selecionado != "Todos":
-    dados_filtrados = dados_filtrados[
-        dados_filtrados["municipio"].astype(str)
-        == municipio_selecionado
-    ]
-
-# Pesquisa textual
-
-palavra = st.sidebar.text_input(
-    "Palavra-chave",
-    placeholder="Ex.: industrial, rural, rodovia..."
-)
-
-if palavra:
-    mascara = (
-        dados_filtrados["titulo"].fillna("").astype(str)
-        + " "
-        + dados_filtrados["descricao"].fillna("").astype(str)
-    ).str.contains(palavra, case=False, na=False)
-
-    dados_filtrados = dados_filtrados[mascara]
-
-# Filtro de preco
-
-precos = dados_filtrados["preco_brl"].dropna()
-
-if not precos.empty:
-    preco_maximo = float(precos.max())
-
-    limite_preco = st.sidebar.number_input(
-        "Preco maximo (R$)",
-        min_value=0.0,
-        value=preco_maximo,
-        step=10000.0
+    st.link_button(
+        "🌎 Pesquisar em toda a internet",
+        url_ampla,
+        use_container_width=True
     )
 
-    dados_filtrados = dados_filtrados[
-        dados_filtrados["preco_brl"].isna()
-        | (dados_filtrados["preco_brl"] <= limite_preco)
-    ]
+    # Link direto para categoria de terrenos na OLX
 
-# Filtro de area
+    st.divider()
 
-areas = dados_filtrados["area_m2"].dropna()
+    st.markdown("### Acesso direto aos portais")
 
-if not areas.empty:
-    area_minima = float(areas.min())
-    area_maxima = float(areas.max())
-
-    limite_area = st.sidebar.number_input(
-        "Area minima (m2)",
-        min_value=0.0,
-        value=area_minima,
-        step=1000.0
+    st.link_button(
+        "Abrir terrenos na OLX",
+        "https://www.olx.com.br/imoveis/terrenos/compra",
+        use_container_width=True
     )
 
-    dados_filtrados = dados_filtrados[
-        dados_filtrados["area_m2"].isna()
-        | (dados_filtrados["area_m2"] >= limite_area)
-    ]
+    st.link_button(
+        "Abrir portal Viva Real",
+        "https://www.vivareal.com.br/",
+        use_container_width=True
+    )
 
-st.sidebar.divider()
-
-if st.sidebar.button("Limpar filtros"):
-    st.cache_data.clear()
-    st.rerun()
+    st.link_button(
+        "Abrir portal Imovelweb",
+        "https://www.imovelweb.com.br/",
+        use_container_width=True
+    )
 
 # =====================================================
-# INDICADORES
+# INFORMACOES
 # =====================================================
-
-st.subheader("Visao geral")
-
-col1, col2, col3, col4 = st.columns(4)
-
-total = len(dados_filtrados)
-
-total_estados = dados_filtrados["estado"].nunique()
-
-precos_validos = dados_filtrados["preco_brl"].dropna()
-preco_medio = (
-    precos_validos.mean()
-    if not precos_validos.empty else None
-)
-
-areas_validas = dados_filtrados["area_m2"].dropna()
-area_media = (
-    areas_validas.mean()
-    if not areas_validas.empty else None
-)
-
-col1.metric("Terrenos encontrados", total)
-
-col2.metric("Estados", total_estados)
-
-col3.metric(
-    "Preco medio",
-    f"R$ {preco_medio:,.2f}" if preco_medio is not None else "N/D"
-)
-
-col4.metric(
-    "Area media",
-    f"{area_media:,.0f} m2" if area_media is not None else "N/D"
-)
 
 st.divider()
 
-# =====================================================
-# ANALISE DE PRECOS
-# =====================================================
+with st.expander("Como funciona o Radar?"):
 
-st.subheader("Analise de mercado")
+    st.write(
+        """
+        O Radar organiza os criterios de pesquisa e direciona
+        o usuario para as plataformas imobiliarias originais.
 
-grafico1, grafico2 = st.columns(2)
+        Os anuncios nao sao copiados nem armazenados
+        automaticamente nesta versao.
 
-with grafico1:
-    st.markdown("**Distribuicao de precos**")
+        Os filtros de area e preco sao incorporados como
+        termos de pesquisa. A aplicacao efetiva desses filtros
+        depende dos recursos de cada portal.
 
-    dados_preco = dados_filtrados.dropna(
-        subset=["preco_brl"]
+        Sempre confira os valores, dimensoes e condicoes
+        diretamente no anuncio original.
+        """
     )
-
-    if not dados_preco.empty:
-        fig = px.histogram(
-            dados_preco,
-            x="preco_brl",
-            nbins=20,
-            labels={"preco_brl": "Preco (R$)"},
-            title="Distribuicao dos valores anunciados"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-    else:
-        st.info("Sem dados de preco para apresentar.")
-
-with grafico2:
-    st.markdown("**Terrenos por estado**")
-
-    distribuicao = (
-        dados_filtrados["estado"]
-        .value_counts()
-        .reset_index()
-    )
-
-    distribuicao.columns = ["Estado", "Quantidade"]
-
-    if not distribuicao.empty:
-        fig = px.bar(
-            distribuicao,
-            x="Estado",
-            y="Quantidade",
-            title="Quantidade de anuncios por estado"
-        )
-
-        st.plotly_chart(fig, use_container_width=True)
-    else:
-        st.info("Sem dados de localizacao.")
-
-st.divider()
-
-# =====================================================
-# TABELA DE TERRENOS
-# =====================================================
-
-st.subheader("Terrenos encontrados")
-
-colunas_exibicao = [
-    "titulo",
-    "municipio",
-    "estado",
-    "area_m2",
-    "preco_brl",
-    "fonte",
-    "url_anuncio"
-]
-
-colunas_disponiveis = [
-    c for c in colunas_exibicao
-    if c in dados_filtrados.columns
-]
-
-st.dataframe(
-    dados_filtrados[colunas_disponiveis],
-    use_container_width=True,
-    hide_index=True,
-    column_config={
-        "titulo": "Anuncio",
-        "municipio": "Municipio",
-        "estado": "UF",
-        "area_m2": st.column_config.NumberColumn(
-            "Area (m2)", format="%.2f"
-        ),
-        "preco_brl": st.column_config.NumberColumn(
-            "Preco", format="R$ %.2f"
-        ),
-        "fonte": "Fonte",
-        "url_anuncio": st.column_config.LinkColumn(
-            "Link do anuncio"
-        )
-    }
-)
-
-# =====================================================
-# EXPORTACAO
-# =====================================================
-
-csv_exportacao = dados_filtrados.to_csv(
-    index=False
-).encode("utf-8-sig")
-
-st.download_button(
-    label="📥 Exportar resultados em CSV",
-    data=csv_exportacao,
-    file_name="terrenos_filtrados.csv",
-    mime="text/csv"
-)
-
-st.divider()
 
 st.caption(
-    "Radar Imobiliario | Inteligencia de mercado "
-    "e prospeccao de terrenos | Versao inicial"
+    "Radar Imobiliario | Inteligencia e prospeccao "
+    "de terrenos | Versao de busca"
 )
