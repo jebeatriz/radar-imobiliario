@@ -1,0 +1,8 @@
+fonte_id,nome,url_base,tipo_fonte,metodo_coleta,status_integracao,observacoes
+1,OLX,https://www.olx.com.br/,portal,a_definir,pendente,Classificados imobiliarios
+2,Viva Real,https://www.vivareal.com.br/,portal,a_definir,pendente,Portal imobiliario
+3,ZAP Imoveis,https://www.zapimoveis.com.br/,portal,a_definir,pendente,Portal imobiliario
+4,Imovelweb,https://www.imovelweb.com.br/,portal,a_definir,pendente,Portal imobiliario
+5,Chaves na Mao,https://www.chavesnamao.com.br/,portal,a_definir,pendente,Portal imobiliario
+6,Imobiliarias regionais,,imobiliaria,a_definir,pendente,Fontes locais e regionais
+7,Classificados rurais,,portal,a_definir,pendente,Propriedades rurais e grandes areas
