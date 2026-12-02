@@ -14,7 +14,7 @@ st.set_page_config(
     layout="wide"
 )
 
-ARQUIVO_DADOS = Path(__file__).parent / "dados" / "terreno.csv"
+ARQUIVO_DADOS = Path(__file__).parent / "dados" / "terrenos.csv"
 
 # =====================================================
 # IDENTIDADE VISUAL
