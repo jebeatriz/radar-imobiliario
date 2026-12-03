@@ -24,7 +24,13 @@ with st.form("form_busca_web"):
             "Tipo de imóvel",
             ["Terreno", "Área industrial", "Área comercial", "Gleba", "Fazenda", "Área rural", "Galpão", "Outro"],
         )
-        municipios = st.multiselect(\n            "Municípios",\n            options=[],\n            accept_new_options=True,\n            placeholder="Digite um município e pressione Enter. Você pode adicionar vários.",\n            help="Adicione quantos municípios quiser; cada um será incluído na mesma pesquisa.",\n        )
+        municipios = st.multiselect(
+            "Municípios",
+            options=[],
+            accept_new_options=True,
+            placeholder="Digite um município e pressione Enter. Você pode adicionar vários.",
+            help="Adicione quantos municípios quiser; cada um será incluído na mesma pesquisa.",
+        )
 
     with c2:
         estado = st.selectbox(
@@ -46,8 +52,13 @@ with st.form("form_busca_web"):
 
 if pesquisar:
     termos = [tipo]
-    if regiao.strip():
-        termos.append(regiao.strip())
+
+    municipios_limpos = [m.strip() for m in municipios if str(m).strip()]
+    if len(municipios_limpos) == 1:
+        termos.append(f'"{municipios_limpos[0]}"')
+    elif municipios_limpos:
+        termos.append("(" + " OR ".join(f'"{m}"' for m in municipios_limpos) + ")")
+
     if estado != "Qualquer":
         termos.append(estado)
     if area_min > 0:
