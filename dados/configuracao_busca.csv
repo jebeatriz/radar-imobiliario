@@ -1,2 +1,5 @@
 
 busca_id,ativo,estado,municipio,finalidade,classificacao,area_min_m2,area_max_m2,preco_min_brl,preco_max_brl,palavras_chave,fontes,frequencia_dias,observacoes
+1,sim,PR,Araucaria,venda,industrial,100000,,,,acesso rodoviario,OLX,7,Areas industriais
+2,sim,PR,Ponta Grossa,venda,rural,200000,,,,acesso rodoviario,OLX,7,Glebas e areas rurais
+3,sim,PR,Curitiba,venda,industrial,50000,,,,zoneamento industrial,OLX,7,Areas industriais
