@@ -1,323 +1,213 @@
+from __future__ import annotations
 
+from pathlib import Path
+import pandas as pd
 import streamlit as st
-from urllib.parse import urlencode
 
-# =====================================================
-# CONFIGURACAO
-# =====================================================
+ROOT = Path(__file__).resolve().parent
+ARQUIVO_TERRENOS = ROOT / "dados" / "terrenos.csv"
+ARQUIVO_CONFIG = ROOT / "dados" / "configuracao_busca.csv"
 
 st.set_page_config(
-    page_title="Radar Imobiliario",
+    page_title="Radar Imobiliário",
     page_icon="🏡",
-    layout="wide"
+    layout="wide",
 )
 
-# =====================================================
-# IDENTIDADE
-# =====================================================
-
-st.title("🏡 Radar Imobiliario")
-st.caption(
-    "Buscador nacional de terrenos, glebas e propriedades "
-    "para prospeccao imobiliaria."
-)
-
+st.title("🏡 Radar Imobiliário")
+st.caption("Painel de oportunidades imobiliárias | Dados importados de fontes identificadas")
 st.divider()
 
-# =====================================================
-# FONTES DE PESQUISA
-# =====================================================
 
-FONTES = {
-    "OLX": "olx.com.br",
-    "Viva Real": "vivareal.com.br",
-    "ZAP Imoveis": "zapimoveis.com.br",
-    "Imovelweb": "imovelweb.com.br",
-    "Chaves na Mao": "chavesnamao.com.br",
-    "Mercado Livre": "mercadolivre.com.br",
-    "MF Rural": "mfrural.com.br",
-    "Chaozao": "chaozao.com.br"
-}
+@st.cache_data
+def carregar_csv(caminho: str) -> pd.DataFrame:
+    arquivo = Path(caminho)
+    if not arquivo.exists():
+        return pd.DataFrame()
+    try:
+        return pd.read_csv(arquivo, dtype=str, encoding="utf-8-sig").fillna("")
+    except UnicodeDecodeError:
+        return pd.read_csv(arquivo, dtype=str).fillna("")
 
-ESTADOS = {
-    "Todos": "",
-    "Acre": "AC",
-    "Alagoas": "AL",
-    "Amapa": "AP",
-    "Amazonas": "AM",
-    "Bahia": "BA",
-    "Ceara": "CE",
-    "Distrito Federal": "DF",
-    "Espirito Santo": "ES",
-    "Goias": "GO",
-    "Maranhao": "MA",
-    "Mato Grosso": "MT",
-    "Mato Grosso do Sul": "MS",
-    "Minas Gerais": "MG",
-    "Para": "PA",
-    "Paraiba": "PB",
-    "Parana": "PR",
-    "Pernambuco": "PE",
-    "Piaui": "PI",
-    "Rio de Janeiro": "RJ",
-    "Rio Grande do Norte": "RN",
-    "Rio Grande do Sul": "RS",
-    "Rondonia": "RO",
-    "Roraima": "RR",
-    "Santa Catarina": "SC",
-    "Sao Paulo": "SP",
-    "Sergipe": "SE",
-    "Tocantins": "TO"
-}
 
-# =====================================================
-# FORMULARIO DE PESQUISA
-# =====================================================
+def numero(coluna: pd.Series) -> pd.Series:
+    return pd.to_numeric(coluna.astype(str).str.replace(",", ".", regex=False), errors="coerce")
 
-st.header("Filtros de pesquisa")
 
-col1, col2 = st.columns(2)
+def dinheiro(valor: object) -> str:
+    try:
+        n = float(valor)
+        return "R$ " + f"{n:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    except (TypeError, ValueError):
+        return "Não informado"
 
-with col1:
-    estado_nome = st.selectbox(
-        "Estado",
-        list(ESTADOS.keys())
+
+def area_formatada(valor: object) -> str:
+    try:
+        n = float(valor)
+        return f"{n:,.0f} m²".replace(",", ".")
+    except (TypeError, ValueError):
+        return "Área não informada"
+
+
+def carregar_dados() -> tuple[pd.DataFrame, pd.DataFrame]:
+    dados = carregar_csv(str(ARQUIVO_TERRENOS))
+    config = carregar_csv(str(ARQUIVO_CONFIG))
+    return dados, config
+
+
+df, config = carregar_dados()
+
+if df.empty:
+    st.warning("Ainda não há imóveis na base terrenos.csv. Importe uma lista de uma fonte para começar.")
+    st.stop()
+
+colunas_necessarias = [
+    "fonte", "url_anuncio", "titulo", "descricao", "tipo_terreno",
+    "finalidade", "municipio", "estado", "bairro", "endereco",
+    "area_m2", "area_hectares", "preco_brl", "preco_m2",
+    "data_coleta", "status_anuncio", "observacoes"
+]
+for coluna in colunas_necessarias:
+    if coluna not in df.columns:
+        df[coluna] = ""
+
+df["area_num"] = numero(df["area_m2"])
+df["preco_num"] = numero(df["preco_brl"])
+df["preco_m2_num"] = numero(df["preco_m2"])
+df["municipio"] = df["municipio"].astype(str).str.strip()
+df["estado"] = df["estado"].astype(str).str.strip().str.upper()
+df["fonte"] = df["fonte"].astype(str).str.strip()
+df["tipo_terreno"] = df["tipo_terreno"].astype(str).str.strip()
+
+# Critérios cadastrados: cada linha ativa é uma pesquisa independente.
+def ativo(valor: object) -> bool:
+    return str(valor).strip().lower() in {"sim", "s", "true", "1", "ativo"}
+
+
+def atende_config(linha: pd.Series, pesquisa: pd.Series) -> bool:
+    if str(linha["estado"]).upper() != str(pesquisa.get("estado", "")).upper():
+        return False
+    if str(linha["municipio"]).strip().casefold() != str(pesquisa.get("municipio", "")).strip().casefold():
+        return False
+    area_min = pd.to_numeric(pesquisa.get("area_min_m2", ""), errors="coerce")
+    area_max = pd.to_numeric(pesquisa.get("area_max_m2", ""), errors="coerce")
+    area = linha["area_num"]
+    if pd.notna(area_min) and (pd.isna(area) or area < area_min):
+        return False
+    if pd.notna(area_max) and area_max > 0 and (pd.isna(area) or area > area_max):
+        return False
+    tipo = str(pesquisa.get("classificacao", "")).lower()
+    descricao_tipo = (str(linha["tipo_terreno"]) + " " + str(linha["descricao"])).lower()
+    if tipo == "industrial" and not any(t in descricao_tipo for t in ["industrial", "terreno"]):
+        return False
+    if tipo == "rural" and not any(t in descricao_tipo for t in ["rural", "fazenda", "gleba", "sítio", "sitio"]):
+        return False
+    return True
+
+
+pesquisas_ativas = config[config["ativo"].apply(ativo)].copy() if not config.empty and "ativo" in config.columns else pd.DataFrame()
+if not pesquisas_ativas.empty:
+    df["aderencia_config"] = df.apply(
+        lambda imovel: any(atende_config(imovel, pesquisa) for _, pesquisa in pesquisas_ativas.iterrows()),
+        axis=1,
     )
+else:
+    df["aderencia_config"] = False
 
-    municipio = st.text_input(
-        "Municipio",
-        placeholder="Ex.: Curitiba"
-    )
+st.subheader("Visão geral")
+k1, k2, k3, k4 = st.columns(4)
+k1.metric("Imóveis na base", f"{len(df):,}".replace(",", "."))
+k2.metric("Municípios", str(df["municipio"].replace("", pd.NA).nunique()))
+k3.metric("Fontes", str(df["fonte"].replace("", pd.NA).nunique()))
+k4.metric("Aderentes às pesquisas", str(int(df["aderencia_config"].sum())))
 
-    categoria = st.selectbox(
-        "Tipo de propriedade",
-        [
-            "Terreno",
-            "Area industrial",
-            "Area comercial",
-            "Gleba",
-            "Area rural",
-            "Fazenda",
-            "Sitio",
-            "Chacara",
-            "Lote",
-            "Area para empreendimento"
-        ]
-    )
-
-with col2:
-    palavras = st.text_input(
-        "Palavras-chave adicionais",
-        placeholder="Ex.: rodovia, industrial, acesso asfaltado"
-    )
-
-    anunciante = st.selectbox(
-        "Tipo de anunciante",
-        [
-            "Todos",
-            "Particular",
-            "Imobiliaria ou corretor"
-        ]
-    )
-
-    finalidade = st.selectbox(
-        "Finalidade",
-        ["Venda"]
-    )
-
-col3, col4 = st.columns(2)
-
-with col3:
-    area_min = st.number_input(
-        "Area minima (m²)",
-        min_value=0,
-        value=0,
-        step=1000
-    )
-
-    preco_min = st.number_input(
-        "Preco minimo (R$)",
-        min_value=0,
-        value=0,
-        step=10000
-    )
-
-with col4:
-    area_max = st.number_input(
-        "Area maxima (m²) — 0 = sem limite",
-        min_value=0,
-        value=0,
-        step=1000
-    )
-
-    preco_max = st.number_input(
-        "Preco maximo (R$) — 0 = sem limite",
-        min_value=0,
-        value=0,
-        step=10000
-    )
-
-# =====================================================
-# CONSTRUCAO DA PESQUISA
-# =====================================================
-
-def montar_consulta():
-    termos = [categoria, "venda"]
-
-    if municipio.strip():
-        termos.append(municipio.strip())
-
-    if estado_nome != "Todos":
-        termos.append(estado_nome)
-        termos.append(ESTADOS[estado_nome])
-
-    if palavras.strip():
-        termos.append(palavras.strip())
-
-    if area_min > 0:
-        termos.append(f"area acima de {area_min} metros quadrados")
-
-    if area_max > 0:
-        termos.append(f"area ate {area_max} metros quadrados")
-
-    if preco_min > 0:
-        termos.append(f"preco acima de {preco_min} reais")
-
-    if preco_max > 0:
-        termos.append(f"preco ate {preco_max} reais")
-
-    if anunciante == "Particular":
-        termos.append("proprietario particular")
-
-    elif anunciante == "Imobiliaria ou corretor":
-        termos.append("imobiliaria corretor")
-
-    return " ".join(termos)
-
-
-# =====================================================
-# EXECUCAO
-# =====================================================
+with st.expander("Pesquisas configuradas", expanded=False):
+    if pesquisas_ativas.empty:
+        st.info("Nenhuma pesquisa ativa cadastrada em configuracao_busca.csv.")
+    else:
+        mostrar = [c for c in ["busca_id", "estado", "municipio", "classificacao", "area_min_m2", "area_max_m2", "preco_min_brl", "preco_max_brl", "palavras_chave"] if c in pesquisas_ativas.columns]
+        st.dataframe(pesquisas_ativas[mostrar], use_container_width=True, hide_index=True)
 
 st.divider()
+st.subheader("Consultar imóveis")
 
-pesquisar = st.button(
-    "🔎 Pesquisar terrenos",
-    type="primary",
-    use_container_width=True
-)
+f1, f2, f3, f4 = st.columns(4)
+with f1:
+    estados = ["Todos"] + sorted([x for x in df["estado"].unique() if x])
+    estado_sel = st.selectbox("Estado", estados)
+with f2:
+    municipios_base = df if estado_sel == "Todos" else df[df["estado"] == estado_sel]
+    municipios = ["Todos"] + sorted([x for x in municipios_base["municipio"].unique() if x])
+    municipio_sel = st.selectbox("Município", municipios)
+with f3:
+    tipos = ["Todos"] + sorted([x for x in df["tipo_terreno"].unique() if x])
+    tipo_sel = st.selectbox("Tipo de imóvel", tipos)
+with f4:
+    fontes = ["Todas"] + sorted([x for x in df["fonte"].unique() if x])
+    fonte_sel = st.selectbox("Fonte", fontes)
 
-if pesquisar:
+f5, f6, f7 = st.columns(3)
+with f5:
+    area_min_filtro = st.number_input("Área mínima (m²)", min_value=0, value=0, step=1000)
+with f6:
+    preco_max_filtro = st.number_input("Preço máximo (R$; 0 = sem limite)", min_value=0, value=0, step=50000)
+with f7:
+    apenas_aderentes = st.checkbox("Somente imóveis aderentes às pesquisas cadastradas", value=False)
 
-    consulta = montar_consulta()
+resultado = df.copy()
+if estado_sel != "Todos":
+    resultado = resultado[resultado["estado"] == estado_sel]
+if municipio_sel != "Todos":
+    resultado = resultado[resultado["municipio"] == municipio_sel]
+if tipo_sel != "Todos":
+    resultado = resultado[resultado["tipo_terreno"] == tipo_sel]
+if fonte_sel != "Todas":
+    resultado = resultado[resultado["fonte"] == fonte_sel]
+if area_min_filtro > 0:
+    resultado = resultado[resultado["area_num"] >= area_min_filtro]
+if preco_max_filtro > 0:
+    resultado = resultado[(resultado["preco_num"].isna()) | (resultado["preco_num"] <= preco_max_filtro)]
+if apenas_aderentes:
+    resultado = resultado[resultado["aderencia_config"]]
 
-    st.session_state["consulta"] = consulta
+st.write(f"**{len(resultado)} imóvel(is) encontrado(s) com os filtros selecionados.**")
 
-if "consulta" in st.session_state:
+if resultado.empty:
+    st.info("Nenhum imóvel corresponde aos filtros. Tente ampliar os critérios.")
+else:
+    ordenacao = resultado.sort_values("area_num", ascending=False, na_position="last")
+    for _, imovel in ordenacao.iterrows():
+        local = f"{imovel['municipio']}/{imovel['estado']}"
+        titulo = imovel["titulo"] or f"{imovel['tipo_terreno']} - {local}"
+        with st.container(border=True):
+            a, b, c = st.columns([3, 1, 1])
+            with a:
+                st.markdown(f"**{titulo}**")
+                st.caption(f"{local} · {imovel['bairro']} · Fonte: {imovel['fonte']}")
+            with b:
+                st.metric("Área", area_formatada(imovel["area_m2"]))
+            with c:
+                st.metric("Preço anunciado", dinheiro(imovel["preco_brl"]))
+            d, e, f = st.columns(3)
+            d.write(f"**Preço/m²:** {dinheiro(imovel['preco_m2'])}")
+            e.write(f"**Tipo:** {imovel['tipo_terreno'] or 'Não informado'}")
+            f.write(f"**Aderência:** {'Sim' if imovel['aderencia_config'] else 'Não'}")
+            if imovel["endereco"]:
+                st.caption(f"Endereço: {imovel['endereco']}")
+            if imovel["descricao"]:
+                st.write(imovel["descricao"])
+            if imovel["observacoes"]:
+                st.caption(imovel["observacoes"])
+            if imovel["url_anuncio"].startswith(("https://", "http://")):
+                st.link_button("Abrir anúncio original", imovel["url_anuncio"])
+            else:
+                st.caption("Link original não disponível na base.")
 
-    consulta = st.session_state["consulta"]
-
-    st.subheader("Resultados da pesquisa")
-
-    st.write(f"**Criterios:** {consulta}")
-
-    st.info(
-        "Selecione uma fonte para abrir os anuncios "
-        "correspondentes. Os resultados permanecem "
-        "nos portais originais."
-    )
-
-    # Pesquisa geral em cada fonte pelo Google
-
-    st.markdown("### Pesquisa por plataforma")
-
-    colunas = st.columns(2)
-
-    for indice, (nome, dominio) in enumerate(FONTES.items()):
-
-        query = f"site:{dominio} {consulta}"
-
-        url = (
-            "https://www.google.com/search?"
-            + urlencode({"q": query})
-        )
-
-        with colunas[indice % 2]:
-            st.link_button(
-                f"Pesquisar no {nome}",
-                url,
-                use_container_width=True
-            )
-
-    # Pesquisa geral sem restricao de dominio
-
-    st.divider()
-
-    st.markdown("### Busca ampliada")
-
-    query_ampla = consulta + " terreno a venda Brasil"
-
-    url_ampla = (
-        "https://www.google.com/search?"
-        + urlencode({"q": query_ampla})
-    )
-
-    st.link_button(
-        "🌎 Pesquisar em toda a internet",
-        url_ampla,
-        use_container_width=True
-    )
-
-    # Link direto para categoria de terrenos na OLX
-
-    st.divider()
-
-    st.markdown("### Acesso direto aos portais")
-
-    st.link_button(
-        "Abrir terrenos na OLX",
-        "https://www.olx.com.br/imoveis/terrenos/compra",
-        use_container_width=True
-    )
-
-    st.link_button(
-        "Abrir portal Viva Real",
-        "https://www.vivareal.com.br/",
-        use_container_width=True
-    )
-
-    st.link_button(
-        "Abrir portal Imovelweb",
-        "https://www.imovelweb.com.br/",
-        use_container_width=True
-    )
-
-# =====================================================
-# INFORMACOES
-# =====================================================
+with st.expander("Tabela completa dos resultados"):
+    tabela = resultado.copy()
+    colunas = ["fonte", "titulo", "municipio", "estado", "tipo_terreno", "area_m2", "area_hectares", "preco_brl", "preco_m2", "aderencia_config", "url_anuncio"]
+    st.dataframe(tabela[colunas], use_container_width=True, hide_index=True)
 
 st.divider()
-
-with st.expander("Como funciona o Radar?"):
-
-    st.write(
-        """
-        O Radar organiza os criterios de pesquisa e direciona
-        o usuario para as plataformas imobiliarias originais.
-
-        Os anuncios nao sao copiados nem armazenados
-        automaticamente nesta versao.
-
-        Os filtros de area e preco sao incorporados como
-        termos de pesquisa. A aplicacao efetiva desses filtros
-        depende dos recursos de cada portal.
-
-        Sempre confira os valores, dimensoes e condicoes
-        diretamente no anuncio original.
-        """
-    )
-
-st.caption(
-    "Radar Imobiliario | Inteligencia e prospeccao "
-    "de terrenos | Versao de busca"
-)
+st.caption("Radar Imobiliário | Base atualizada por importação de fontes | Confirme informações e condições diretamente no anúncio original.")
