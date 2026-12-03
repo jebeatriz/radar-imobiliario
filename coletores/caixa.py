@@ -42,9 +42,21 @@ def normalizar(valor: object) -> str:
 
 
 def numero_br(valor: object) -> float | None:
+    """Converte valores monetários no padrão brasileiro: 116.960,61."""
     if pd.isna(valor) or str(valor).strip() == "":
         return None
     texto = str(valor).strip().replace("R$", "").replace(".", "").replace(",", ".")
+    try:
+        return float(texto)
+    except ValueError:
+        return None
+
+
+def numero_decimal_ponto(valor: object) -> float | None:
+    """Converte campos da CAIXA que usam ponto decimal: 42.24 ou 585.00."""
+    if pd.isna(valor) or str(valor).strip() == "":
+        return None
+    texto = str(valor).strip().replace(",", ".")
     try:
         return float(texto)
     except ValueError:
@@ -59,7 +71,7 @@ def extrair_area(descricao: str) -> float | None:
     )
     if not padrao:
         return None
-    return numero_br(padrao.group(1))
+    return numero_decimal_ponto(padrao.group(1))
 
 
 def ler_lista(caminho: Path) -> pd.DataFrame:
@@ -122,7 +134,7 @@ def normalizar_lista(df: pd.DataFrame, nome_arquivo: str) -> pd.DataFrame:
             "endereco": str(row.get("endereco", "")).strip(),
             "preco_brl": numero_br(row.get("preco")),
             "avaliacao_brl": numero_br(row.get("avaliacao")),
-            "desconto_percentual": numero_br(row.get("desconto")),
+            "desconto_percentual": numero_decimal_ponto(row.get("desconto")),
             "financiamento": str(row.get("financiamento", "")).strip(),
             "descricao_original": descricao,
             "modalidade_venda": str(row.get("modalidade", "")).strip(),
