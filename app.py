@@ -29,7 +29,7 @@ st.caption("Busca de terrenos, glebas e áreas para oportunidades imobiliárias 
 st.divider()
 st.subheader("O que você está procurando?")
 
-# Localização: UF primeiro, depois lista pesquisável de municípios com caixas de seleção.
+# Localização: selecionar o estado e escolher vários municípios em uma lista suspensa pesquisável.
 col_local1, col_local2 = st.columns([1, 2])
 with col_local1:
     estado = st.selectbox(
@@ -46,50 +46,23 @@ except requests.RequestException:
     st.error("Não foi possível carregar os municípios do IBGE. Verifique a conexão e tente novamente.")
 
 with col_local2:
-    filtro_municipio = st.text_input(
-        "Localizar município",
-        placeholder="Digite parte do nome para filtrar a lista",
-        key="filtro_municipio",
-    )
-
-if lista_municipios:
-    municipios_filtrados = [
-        nome for nome in lista_municipios
-        if filtro_municipio.strip().casefold() in nome.casefold()
-    ]
-    st.caption(
-        f"{len(lista_municipios)} municípios disponíveis em {ESTADOS[estado]}. "
-        f"Mostrando {min(len(municipios_filtrados), 60)} correspondências."
-    )
-    selecionados_antes = st.session_state.get("municipios_selecionados", [])
-    # Mantém apenas os municípios do estado atualmente selecionado.
-    selecionados_antes = [m for m in selecionados_antes if m in lista_municipios]
-    st.session_state["municipios_selecionados"] = selecionados_antes
-
-    if st.button("Limpar municípios selecionados", key="limpar_municipios"):
-        st.session_state["municipios_selecionados"] = []
-        for nome in lista_municipios:
-            chave = f"municipio_{estado}_{nome}"
-            if chave in st.session_state:
-                st.session_state[chave] = False
-        st.rerun()
-
-    municipios_visiveis = municipios_filtrados[:60]
-    caixas = st.columns(3)
-    for indice, nome in enumerate(municipios_visiveis):
-        chave = f"municipio_{estado}_{nome}"
-        if chave not in st.session_state:
-            st.session_state[chave] = nome in selecionados_antes
-        with caixas[indice % 3]:
-            st.checkbox(nome, key=chave)
-
-    municipios = [
-        nome for nome in lista_municipios
-        if st.session_state.get(f"municipio_{estado}_{nome}", False)
-    ]
-    st.caption(f"**{len(municipios)} município(s) selecionado(s):** " + (", ".join(municipios) if municipios else "nenhum"))
-else:
-    municipios = []
+    if lista_municipios:
+        municipios = st.multiselect(
+            "Municípios",
+            options=lista_municipios,
+            placeholder="Digite para localizar e selecione um ou mais municípios",
+            help="A lista contém os municípios oficiais do estado selecionado. Você pode pesquisar pelo nome e escolher vários.",
+            key=f"municipios_{estado}",
+        )
+        st.caption(f"{len(municipios)} de {len(lista_municipios)} municípios selecionados")
+    else:
+        municipios = []
+        st.multiselect(
+            "Municípios",
+            options=[],
+            placeholder="Lista de municípios indisponível",
+            disabled=True,
+        )
 
 st.divider()
 with st.form("form_busca_web"):
@@ -149,7 +122,7 @@ if pesquisar:
         components.html(html_busca, height=900, scrolling=True)
         st.caption("Os resultados são localizados pelo Google nos sites incluídos no mecanismo. Confirme área, preço e localização no anúncio original.")
 else:
-    st.info("Selecione o estado, marque um ou mais municípios e preencha os critérios para pesquisar.")
+    st.info("Selecione o estado, escolha um ou mais municípios na lista suspensa e preencha os critérios para pesquisar.")
 
 st.divider()
 st.caption("Radar Imobiliário | Ferramenta de busca. A negociação e a validação das informações ocorrem diretamente com o anunciante.")
