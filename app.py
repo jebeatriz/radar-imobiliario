@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 from pathlib import Path
+import json
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 
 ROOT = Path(__file__).resolve().parent
 ARQUIVO_TERRENOS = ROOT / "dados" / "terrenos.csv"
@@ -55,6 +57,66 @@ def carregar_dados() -> tuple[pd.DataFrame, pd.DataFrame]:
     config = carregar_csv(str(ARQUIVO_CONFIG))
     return dados, config
 
+
+# Busca de anúncios em sites imobiliários via Google Programmable Search Engine.
+st.subheader("Buscar oportunidades na web")
+st.caption("Pesquisa anúncios nos sites cadastrados no mecanismo Google. Os resultados e os links pertencem aos sites de origem.")
+
+with st.form("form_busca_web"):
+    b1, b2, b3 = st.columns(3)
+    with b1:
+        tipo_web = st.selectbox("Tipo de imóvel", ["Terreno", "Área industrial", "Área comercial", "Gleba", "Fazenda", "Área rural", "Galpão", "Outro"])
+        municipio_web = st.text_input("Município ou região", placeholder="Ex.: Araucária")
+    with b2:
+        estado_web = st.selectbox("Estado", ["Qualquer", "PR", "SC", "RS", "SP", "MG", "GO", "MT", "MS", "BA", "PE", "Outro"])
+        area_min_web = st.number_input("Área mínima (m²)", min_value=0, value=0, step=10000)
+    with b3:
+        area_max_web = st.number_input("Área máxima (m²; 0 = sem limite)", min_value=0, value=0, step=10000)
+        preco_max_web = st.number_input("Preço máximo (R$; 0 = sem limite)", min_value=0, value=0, step=100000)
+    palavras_web = st.text_input("Características desejadas", placeholder="Ex.: acesso rodoviário, zoneamento industrial, frente para rodovia")
+    executar_web = st.form_submit_button("Pesquisar anúncios", type="primary")
+
+if executar_web:
+    termos = [tipo_web]
+    if municipio_web.strip():
+        termos.append(municipio_web.strip())
+    if estado_web != "Qualquer":
+        termos.append(estado_web)
+    if area_min_web > 0:
+        termos.append(f"área mínima {area_min_web} m²")
+    if area_max_web > 0:
+        termos.append(f"área máxima {area_max_web} m²")
+    if preco_max_web > 0:
+        termos.append(f"preço até R$ {preco_max_web}")
+    if palavras_web.strip():
+        termos.append(palavras_web.strip())
+    consulta_web = " ".join(termos)
+    consulta_json = json.dumps(consulta_web, ensure_ascii=False)
+    cx_json = json.dumps("c5409b643755144a5")
+    html_busca = f"""
+    <div id="radar-google-search">
+      <div class="gcse-search" data-gname="radarSearch"></div>
+    </div>
+    <script>
+      window.__gcse = {{
+        parsetags: 'onload',
+        callback: function() {{
+          try {{
+            var el = google.search.cse.element.getElement('radarSearch');
+            if (el) el.execute({consulta_json});
+          }} catch (e) {{
+            document.getElementById('radar-google-search').innerText =
+              'Não foi possível iniciar a busca automaticamente. Digite os termos na caixa de pesquisa.';
+          }}
+        }}
+      }};
+    </script>
+    <script async src="https://cse.google.com/cse.js?cx=c5409b643755144a5"></script>
+    """
+    components.html(html_busca, height=850, scrolling=True)
+    st.caption("Observação: área e preço são enviados como termos de pesquisa. A confirmação desses valores deve ser feita na página do anúncio.")
+
+st.divider()
 
 df, config = carregar_dados()
 
