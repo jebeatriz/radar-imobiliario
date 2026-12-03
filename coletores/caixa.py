@@ -63,11 +63,11 @@ def extrair_area(descricao: str) -> float | None:
 
 
 def ler_lista(caminho: Path) -> pd.DataFrame:
-    """O CSV recebido tem linha vazia, metadados e cabeçalho; cabeçalho na linha 3."""
+    """O pandas ignora a primeira linha vazia; o cabeçalho fica no índice 1."""
     erros = []
     for encoding in ("cp1252", "latin1", "utf-8-sig"):
         try:
-            df = pd.read_csv(caminho, sep=";", header=2, encoding=encoding, dtype=str)
+            df = pd.read_csv(caminho, sep=";", header=1, encoding=encoding, dtype=str)
             break
         except UnicodeDecodeError as exc:
             erros.append(str(exc))
