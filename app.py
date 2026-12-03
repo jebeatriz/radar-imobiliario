@@ -24,7 +24,7 @@ with st.form("form_busca_web"):
             "Tipo de imóvel",
             ["Terreno", "Área industrial", "Área comercial", "Gleba", "Fazenda", "Área rural", "Galpão", "Outro"],
         )
-        regiao = st.text_input("Município ou região", placeholder="Ex.: Araucária, região metropolitana de Curitiba")
+        municipios = st.multiselect(\n            "Municípios",\n            options=[],\n            accept_new_options=True,\n            placeholder="Digite um município e pressione Enter. Você pode adicionar vários.",\n            help="Adicione quantos municípios quiser; cada um será incluído na mesma pesquisa.",\n        )
 
     with c2:
         estado = st.selectbox(
