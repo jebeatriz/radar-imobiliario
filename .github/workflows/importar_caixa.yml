@@ -1,0 +1,35 @@
+name: Importar lista de imóveis da CAIXA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependências
+        run: |
+          python -m pip install --upgrade pip
+          pip install pandas
+
+      - name: Importar lista da CAIXA
+        run: python coletores/caixa.py dados/entrada/Lista_imoveis_PR.csv
+
+      - name: Salvar bases atualizadas
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dados/caixa_imoveis_brutos.csv dados/terrenos.csv
+          git diff --cached --quiet || git commit -m "Atualiza base de imóveis da CAIXA"
+          git push
