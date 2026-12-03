@@ -52,7 +52,6 @@ def numero_br(valor: object) -> float | None:
 
 
 def extrair_area(descricao: str) -> float | None:
-    """Extrai a área do terreno explicitamente indicada na descrição."""
     padrao = re.search(
         r"([\d.]+(?:,\d+)?)\s*de\s*area\s*do\s*terreno",
         normalizar(descricao),
@@ -64,11 +63,11 @@ def extrair_area(descricao: str) -> float | None:
 
 
 def ler_lista(caminho: Path) -> pd.DataFrame:
-    """A lista da CAIXA contém uma linha de metadados antes do cabeçalho."""
+    """O CSV recebido tem linha vazia, metadados e cabeçalho; cabeçalho na linha 3."""
     erros = []
     for encoding in ("cp1252", "latin1", "utf-8-sig"):
         try:
-            df = pd.read_csv(caminho, sep=";", header=1, encoding=encoding, dtype=str)
+            df = pd.read_csv(caminho, sep=";", header=2, encoding=encoding, dtype=str)
             break
         except UnicodeDecodeError as exc:
             erros.append(str(exc))
@@ -203,12 +202,8 @@ def executar(arquivo: str | Path) -> dict[str, int]:
     normalizados = normalizar_lista(original, caminho.name)
     terrenos = converter_para_terrenos(normalizados)
 
-    salvar_sem_perder_historico(
-        normalizados, RAW_OUT, ["identificador_externo"]
-    )
-    salvar_sem_perder_historico(
-        terrenos, TERRENOS_OUT, ["fonte", "identificador_externo"]
-    )
+    salvar_sem_perder_historico(normalizados, RAW_OUT, ["identificador_externo"])
+    salvar_sem_perder_historico(terrenos, TERRENOS_OUT, ["fonte", "identificador_externo"])
 
     return {
         "imoveis_lidos": len(original),
@@ -221,10 +216,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Importa e padroniza a lista oficial de imóveis da CAIXA."
     )
-    parser.add_argument(
-        "arquivo",
-        help="Caminho do CSV baixado no portal da CAIXA.",
-    )
+    parser.add_argument("arquivo", help="Caminho do CSV baixado no portal da CAIXA.")
     args = parser.parse_args()
     resultado = executar(args.arquivo)
     print("Importação concluída.")
